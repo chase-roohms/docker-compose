@@ -66,3 +66,89 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  google-analytics-mcp:
+    build:
+      context: ./google
+      target: analytics
+    image: local/google-analytics-mcp:1.1.1-proxy0.15.2
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${GOOGLE_ANALYTICS_MCP_PORT:-8994}:8000"
+    command:
+      - --allowed-host
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${GOOGLE_ANALYTICS_MCP_PORT:-8994}"
+      - --
+      - /opt/server/bin/analytics-mcp
+      - --transport
+      - stdio
+    environment:
+      MCP_PROXY_AUTH_TOKEN: ${GOOGLE_ANALYTICS_MCP_AUTH_TOKEN:?Set GOOGLE_ANALYTICS_MCP_AUTH_TOKEN in .env}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-analytics.json
+      ANALYTICS_MCP_ALLOW_WRITE: "false"
+    volumes:
+      - type: bind
+        source: ./secrets/google-analytics.json
+        target: /run/secrets/google-analytics.json
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "/opt/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  google-search-console-mcp:
+    build:
+      context: ./google
+      target: search-console
+    image: local/google-search-console-mcp:4.0.0-proxy0.15.2
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${GOOGLE_SEARCH_CONSOLE_MCP_PORT:-8995}:8000"
+    command:
+      - --allowed-host
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${GOOGLE_SEARCH_CONSOLE_MCP_PORT:-8995}"
+      - --
+      - /opt/server/bin/mcp-google-search-console
+      - serve
+    environment:
+      MCP_PROXY_AUTH_TOKEN: ${GOOGLE_SEARCH_CONSOLE_MCP_AUTH_TOKEN:?Set GOOGLE_SEARCH_CONSOLE_MCP_AUTH_TOKEN in .env}
+      GSC_AUTH_MODE: service_account
+      GSC_SERVICE_ACCOUNT_FILE: /run/secrets/google-search-console.json
+      MCP_TRANSPORT: stdio
+    volumes:
+      - type: bind
+        source: ./secrets/google-search-console.json
+        target: /run/secrets/google-search-console.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - google_search_console_reports:/reports
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "/opt/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  google_search_console_reports:
