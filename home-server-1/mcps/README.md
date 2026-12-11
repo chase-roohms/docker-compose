@@ -1,6 +1,10 @@
 # MCPs
 
-Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP** and **LegendKeeper MCP**.
+Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, and **Google Search Console MCP**.
+
+For the Google services, follow [Google setup and LiteLLM/tunnel integration](GOOGLE-SETUP.md)
+first: enable the APIs, mount the service-account keys, and set the two new proxy
+tokens. The guide includes the incremental commands for an already-running stack.
 
 Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`. Neither existing stack needs to be modified.
 
@@ -30,8 +34,8 @@ Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`
 
    ```bash
    docker compose config --quiet
-   docker compose pull
-   docker compose up -d
+   docker compose pull gramps-mcp legendkeeper-mcp
+   docker compose up -d gramps-mcp legendkeeper-mcp
    docker compose ps
    docker compose logs --tail=100 gramps-mcp legendkeeper-mcp
    ```
@@ -80,11 +84,11 @@ After LiteLLM lists Gramps and LegendKeeper tools, grant the existing LiteLLM vi
 
 ## Security and future writes
 
-- Both MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992 or 8993 on the router. Each has its own bearer token (`MCP_API_KEY` or `LEGENDKEEPER_MCP_AUTH_TOKEN`); keep them out of Git.
+- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8995 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
 - `.env` is excluded by the repository's root `.gitignore`. Docker administrators can inspect container environment variables.
-- **Read-only is enabled by default for both services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
+- **Read-only is enabled by default for all four services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
 - For safety, `GRAMPS_CONFIRMATION=required` with stateless HTTP prevents delete, merge and undo tools from executing even after read-only is disabled. Only revisit these settings if you deliberately want those operations and understand the confirmation behavior.
-- Neither service needs a local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. The MCP services communicate with their APIs.
+- Gramps and LegendKeeper need no local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. Their MCP services communicate with their APIs.
 - LegendKeeper image uploading from local disk is not configured in this stack. URL-based upload support depends on LegendKeeper MCP settings.
 
 ## Upstream
