@@ -1,5 +1,28 @@
 name: mcps
 
+x-media: &media
+  build:
+    context: ./proxy
+    target: media
+  image: local/home-media-mcp:1.0.0
+  restart: unless-stopped
+  init: true
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  healthcheck:
+    test: ["CMD", "python", "/opt/healthcheck.py"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 60s
+
 services:
   gramps-mcp:
     image: ghcr.io/scormave/gramps-web-mcp:2.10.1
@@ -214,6 +237,39 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
+
+  sonarr-mcp:
+    <<: *media
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SONARR_MCP_PORT:-8998}:8000"
+    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SONARR_MCP_PORT:-8998}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
+    environment:
+      MEDIA_SERVICE: sonarr
+      MEDIA_URL: ${SONARR_URL:-http://host.docker.internal:9072}
+      MEDIA_API_KEY: ${SONARR_API_KEY:?Set SONARR_API_KEY in .env}
+      MCP_PROXY_AUTH_TOKEN: ${SONARR_MCP_AUTH_TOKEN:?Set SONARR_MCP_AUTH_TOKEN in .env}
+
+  radarr-mcp:
+    <<: *media
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${RADARR_MCP_PORT:-8999}:8000"
+    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${RADARR_MCP_PORT:-8999}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
+    environment:
+      MEDIA_SERVICE: radarr
+      MEDIA_URL: ${RADARR_URL:-http://host.docker.internal:9073}
+      MEDIA_API_KEY: ${RADARR_API_KEY:?Set RADARR_API_KEY in .env}
+      MCP_PROXY_AUTH_TOKEN: ${RADARR_MCP_AUTH_TOKEN:?Set RADARR_MCP_AUTH_TOKEN in .env}
+
+  seerr-mcp:
+    <<: *media
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SEERR_MCP_PORT:-9000}:8000"
+    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SEERR_MCP_PORT:-9000}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
+    environment:
+      MEDIA_SERVICE: seerr
+      MEDIA_URL: ${SEERR_URL:-http://host.docker.internal:9079}
+      MEDIA_API_KEY: ${SEERR_API_KEY:?Set SEERR_API_KEY in .env}
+      MCP_PROXY_AUTH_TOKEN: ${SEERR_MCP_AUTH_TOKEN:?Set SEERR_MCP_AUTH_TOKEN in .env}
 
 volumes:
   google_search_console_reports:

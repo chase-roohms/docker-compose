@@ -1,6 +1,6 @@
 # ChatGPT MCP tunnels
 
-The [MCP stack](../mcps/) runs all six servers together. LiteLLM keeps one
+The [MCP stack](../mcps/) runs all nine servers together. LiteLLM keeps one
 registration per server. This Compose project runs an outbound OpenAI tunnel
 client per ChatGPT plugin. Each client has a private LiteLLM virtual key and
 an explicit list of server aliases in its URL. No inbound ports are published.
@@ -11,7 +11,7 @@ an explicit list of server aliases in its URL. No inbound ports are published.
 | Gramps Genealogy | gramps | Gramps | How are these two relatives connected? |
 | LegendKeeper | legendkeeper | LegendKeeper | Find my campaign notes about this city. |
 | Web Analytics | analytics | google_analytics,google_search_console | Compare GA4 organic visits with Google Search clicks. |
-| Home Media | media | tautulli | What's playing on Plex right now? |
+| Home Media | media | tautulli,sonarr,radarr,seerr | What is playing on Plex, and which requested movies are still downloading? |
 
 ## New deployment
 
@@ -90,7 +90,7 @@ On Linux, set COMPOSE_FILE in the private .env to select the deployment.
 
 ## Adding services
 
-For a related read-only integration such as Sonarr, Radarr or Overseerr,
+For another related read-only integration,
 add the server to the existing MCP stack and register it privately in
 LiteLLM. Add its server ID to the media key, append its alias to the
 comma-separated media path, and update EXPECTED in check_groups.py.

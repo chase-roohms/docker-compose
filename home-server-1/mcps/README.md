@@ -1,10 +1,10 @@
 # MCPs
 
-Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, **AniList MCP**, and **Tautulli MCP**.
+Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, **AniList MCP**, **Tautulli MCP**, **Sonarr MCP**, **Radarr MCP**, and **Seerr MCP**.
 
 For the Google services, follow [Google setup and LiteLLM/tunnel integration](GOOGLE-SETUP.md)
 first: enable the APIs, mount the service-account keys, and set the two Google proxy
-tokens. Set the AniList proxy token and both Tautulli credentials below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
+tokens. Set the AniList proxy token and the Tautulli and media credentials below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
 
 Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`. Neither existing stack needs to be modified.
 
@@ -135,6 +135,46 @@ proxy bearer token. Disable public access and access for all keys. Add the serve
 ID to the Home Media key's MCP grants.
 Verify `tautulli_activity` through the gateway and refresh Home Media discovery.
 
+## Sonarr, Radarr and Seerr
+
+Three instances of [media.py](proxy/media.py) run in separate containers.
+Each has its own credentials and exposes only fixed GET operations. There
+is no generic URL, request submission, approval, search command, download
+or deletion tool. The local library search filters titles in memory.
+Seerr searches and title lookups may query external metadata providers.
+
+| Service | App port | LAN proxy port | Read tools |
+| --- | --- | --- | --- |
+| sonarr | 9072 | 8998 | library, episodes, missing, calendar, queue, history, health |
+| radarr | 9073 | 8999 | library, calendar, queue, history, health |
+| seerr | 9079 | 9000 | search, requests_list, request_status, request_counts |
+
+Merge the three sets of media variables from .env.example into the private
+mode-600 .env before invoking Compose. For each service, set its API_KEY
+from the application's General settings and generate a unique MCP_AUTH_TOKEN
+with `openssl rand -hex 32`. Only the latter belongs in LiteLLM. The app keys
+can authorize writes outside these tools. Keep them out of Git, logs, and
+ChatGPT. Docker administrators can inspect the container environment.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build --no-deps --wait sonarr-mcp radarr-mcp seerr-mcp
+for name in sonarr radarr seerr; do
+  docker compose exec -T "$name-mcp" /opt/proxy/bin/python - < check_media.py
+done
+```
+
+The live check verifies proxy authentication, host validation, read-only
+annotations, pagination limits and sample reads. It searches Seerr for
+Inception and skips detail lookups when the relevant list is empty.
+
+Register each lower-case service alias above with Streamable HTTP at
+`http://<MCP_BIND_IP>:<LAN proxy port>/mcp` using its proxy bearer token.
+Disable public access and access for all keys. Add the three IDs alongside
+Tautulli on the Home Media key only. Follow the
+[Home Media tunnel guide](../openai-mcp-tunnel/) to check isolation and
+refresh ChatGPT. LiteLLM prefixes the tool names with each service alias.
+
 ## Register in LiteLLM
 
 Use **MCP Servers → Add** in your existing LiteLLM admin interface:
@@ -166,9 +206,9 @@ to verify isolation and refresh the relevant ChatGPT plugin after changes.
 
 ## Security and future writes
 
-- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8997 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
+- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–9000 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
 - `.env` is excluded by the repository's root `.gitignore`. Docker administrators can inspect container environment variables.
-- **Read-only is enabled by default for all six services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
+- **Read-only is enabled by default for all nine services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
 - For safety, `GRAMPS_CONFIRMATION=required` with stateless HTTP prevents delete, merge and undo tools from executing even after read-only is disabled. Only revisit these settings if you deliberately want those operations and understand the confirmation behavior.
 - Gramps and LegendKeeper need no local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. Their MCP services communicate with their APIs.
 - LegendKeeper image uploading from local disk is not configured in this stack. URL-based upload support depends on LegendKeeper MCP settings.
