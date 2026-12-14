@@ -23,3 +23,10 @@ RUN /opt/server/bin/pip install --no-cache-dir mcp-google-search-console==4.0.0 
 USER mcp
 WORKDIR /reports
 CMD ["--", "/opt/server/bin/mcp-google-search-console", "serve"]
+
+FROM proxy AS anilist
+RUN /opt/server/bin/pip install --no-cache-dir mcp==1.30.0 httpx==0.28.1
+COPY anilist.py /opt/anilist.py
+USER mcp
+WORKDIR /home/mcp
+CMD ["--", "/opt/server/bin/python", "/opt/anilist.py"]

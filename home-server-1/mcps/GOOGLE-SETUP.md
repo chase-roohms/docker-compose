@@ -103,7 +103,7 @@ docker compose logs --tail=100 google-analytics-mcp google-search-console-mcp
 
 These images are built locally, so use `build`, not `pull`, for the Google
 services. Packages install at build time; restarts do not download them. Direct
-package versions are pinned in `google/Dockerfile`; transitive dependencies and
+package versions are pinned in `proxy/Dockerfile`; transitive dependencies and
 the Python base image can change on a rebuild. Rebuild and repeat verification
 when updating. Existing Gramps and LegendKeeper containers need no restart.
 

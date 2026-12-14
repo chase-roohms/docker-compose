@@ -1,4 +1,4 @@
-"""Probe the authenticated proxy without calling Google or printing credentials."""
+"""Probe the authenticated proxy without calling upstream APIs or printing credentials."""
 
 import os
 import urllib.request
