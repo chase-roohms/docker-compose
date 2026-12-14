@@ -4,7 +4,7 @@ import json
 import subprocess
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import ProxyHandler, HTTPRedirectHandler, build_opener, Request
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 # Prefixes as returned over MCP, before ChatGPT normalizes tool names.
 EXPECTED = {
@@ -15,7 +15,21 @@ EXPECTED = {
         "google_analytics": "google_analytics-",
         "google_search_console": "google_search_console-",
     },
-    "media": {"tautulli": "tautulli_", "sonarr": "sonarr-", "radarr": "radarr-", "seerr": "seerr-"},
+    "media": {
+        "arrchimedes": (
+            "sonarr_",
+            "radarr_",
+            "seerr_",
+            "tautulli_",
+            "plex_",
+            "bazarr_",
+            "prowlarr_",
+            "qbittorrent_",
+            "sabnzbd_",
+            "stack_",
+            "arrchimedes_",
+        ),
+    },
 }
 
 
@@ -66,7 +80,9 @@ def discover(port, path, auth):
 
 
 def main():
-    config = json.loads(subprocess.check_output(["docker", "compose", "config", "--format", "json"]))
+    config = json.loads(
+        subprocess.check_output(["docker", "compose", "config", "--format", "json"])
+    )
     keys, tunnels, catalog = set(), set(), set()
     aliases = {alias for group in EXPECTED.values() for alias in group}
     for service, group in EXPECTED.items():
@@ -84,11 +100,18 @@ def main():
         keys.add(auth)
         tunnels.add(tunnel)
         names, instructions = discover(port, url.path, auth)
-        if names & catalog or not all(t.startswith(tuple(group.values())) for t in names):
+        prefixes = tuple(
+            p
+            for value in group.values()
+            for p in ((value,) if isinstance(value, str) else value)
+        )
+        if names & catalog or not all(t.startswith(prefixes) for t in names):
             raise RuntimeError(f"{service} has overlapping or unexpected tools")
         for prefix in group.values():
             if not any(t.startswith(prefix) for t in names):
                 raise RuntimeError(f"{service} missing tools for {prefix}")
+        if service == "media" and names & {"arrchimedes_confirm", "arrchimedes_cancel"}:
+            raise RuntimeError("Home Media must keep approvals outside MCP")
         if discover(port, "/mcp", auth) != (names, instructions):
             raise RuntimeError(f"{service} key scope differs from its route")
         for other in sorted(aliases - group.keys()):

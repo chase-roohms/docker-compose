@@ -1,28 +1,5 @@
 name: mcps
 
-x-media: &media
-  build:
-    context: ./proxy
-    target: media
-  image: local/home-media-mcp:1.0.0
-  restart: unless-stopped
-  init: true
-  extra_hosts:
-    - "host.docker.internal:host-gateway"
-  read_only: true
-  tmpfs:
-    - /tmp
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  healthcheck:
-    test: ["CMD", "python", "/opt/healthcheck.py"]
-    interval: 30s
-    timeout: 5s
-    retries: 3
-    start_period: 60s
-
 services:
   gramps-mcp:
     image: ghcr.io/scormave/gramps-web-mcp:2.10.1
@@ -203,73 +180,57 @@ services:
       retries: 3
       start_period: 90s
 
-  tautulli-mcp:
-    build:
-      context: ./proxy
-      target: tautulli
-    image: local/mcp-tautulli:1.3.1-proxy0.15.2
+  arrchimedes:
+    # v0.1.0, multi-platform GHCR release. Only the LiteLLM network needs HTTP access.
+    image: ghcr.io/chase-roohms/arrchimedes@sha256:66d717ee82172334c4b7510a59bb8e71961b5aa936fe305b99b85d8dde079b12
     restart: unless-stopped
     init: true
+    networks: [gateway]
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    ports:
-      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${TAUTULLI_MCP_PORT:-8997}:8000"
-    command:
-      - --allowed-host
-      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${TAUTULLI_MCP_PORT:-8997}"
-      - --
-      - /opt/server/bin/mcp-tautulli
-    environment:
-      MCP_PROXY_AUTH_TOKEN: ${TAUTULLI_MCP_AUTH_TOKEN:?Set TAUTULLI_MCP_AUTH_TOKEN in .env}
-      TAUTULLI_URL: ${TAUTULLI_URL:-http://host.docker.internal:9091}
-      TAUTULLI_API_KEY: ${TAUTULLI_API_KEY:?Set TAUTULLI_API_KEY in .env}
-      FASTMCP_LOG_LEVEL: WARNING
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD", "python", "/opt/healthcheck.py"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 90s
-
-  sonarr-mcp:
-    <<: *media
-    ports:
-      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SONARR_MCP_PORT:-8998}:8000"
-    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SONARR_MCP_PORT:-8998}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
+    cap_drop: [ALL]
     environment:
-      MEDIA_SERVICE: sonarr
-      MEDIA_URL: ${SONARR_URL:-http://host.docker.internal:9072}
-      MEDIA_API_KEY: ${SONARR_API_KEY:?Set SONARR_API_KEY in .env}
-      MCP_PROXY_AUTH_TOKEN: ${SONARR_MCP_AUTH_TOKEN:?Set SONARR_MCP_AUTH_TOKEN in .env}
+      ARRCHIMEDES_HOSTS: localhost,127.0.0.1,arrchimedes
+      ARRCHIMEDES_TOKEN: ${ARRCHIMEDES_TOKEN:?Set ARRCHIMEDES_TOKEN}
+      ARRCHIMEDES_APPROVAL: operator
+      ARRCHIMEDES_WRITES: ${ARRCHIMEDES_WRITES:-}
+      ARRCHIMEDES_TOOLS: ${ARRCHIMEDES_TOOLS:-}
+      ARRCHIMEDES_TTL: ${ARRCHIMEDES_TTL:-300}
+      ARRCHIMEDES_TIMEOUT: ${ARRCHIMEDES_TIMEOUT:-30}
+      SONARR_URL: ${SONARR_URL:-http://host.docker.internal:9072}
+      SONARR_API_KEY: ${SONARR_API_KEY:-}
+      RADARR_URL: ${RADARR_URL:-http://host.docker.internal:9073}
+      RADARR_API_KEY: ${RADARR_API_KEY:-}
+      SEERR_URL: ${SEERR_URL:-http://host.docker.internal:9079}
+      SEERR_API_KEY: ${SEERR_API_KEY:-}
+      TAUTULLI_URL: ${TAUTULLI_URL:-http://host.docker.internal:9091}
+      TAUTULLI_API_KEY: ${TAUTULLI_API_KEY:-}
+      PLEX_URL: ${PLEX_URL:-}
+      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      BAZARR_URL: ${BAZARR_URL:-http://host.docker.internal:9078}
+      BAZARR_API_KEY: ${BAZARR_API_KEY:-}
+      PROWLARR_URL: ${PROWLARR_URL:-http://host.docker.internal:9071}
+      PROWLARR_API_KEY: ${PROWLARR_API_KEY:-}
+      QBITTORRENT_URL: ${QBITTORRENT_URL:-http://host.docker.internal:9061}
+      QBITTORRENT_API_KEY: ${QBITTORRENT_API_KEY:-}
+      SABNZBD_URL: ${SABNZBD_URL:-http://host.docker.internal:9062}
+      SABNZBD_API_KEY: ${SABNZBD_API_KEY:-}
+      SABNZBD_INBOX: /inbox
+    volumes:
+      - type: bind
+        source: ./nzb-inbox
+        target: /inbox
+        read_only: true
 
-  radarr-mcp:
-    <<: *media
-    ports:
-      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${RADARR_MCP_PORT:-8999}:8000"
-    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${RADARR_MCP_PORT:-8999}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
-    environment:
-      MEDIA_SERVICE: radarr
-      MEDIA_URL: ${RADARR_URL:-http://host.docker.internal:9073}
-      MEDIA_API_KEY: ${RADARR_API_KEY:?Set RADARR_API_KEY in .env}
-      MCP_PROXY_AUTH_TOKEN: ${RADARR_MCP_AUTH_TOKEN:?Set RADARR_MCP_AUTH_TOKEN in .env}
-
-  seerr-mcp:
-    <<: *media
-    ports:
-      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SEERR_MCP_PORT:-9000}:8000"
-    command: ["--allowed-host", "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${SEERR_MCP_PORT:-9000}", "--", "/opt/proxy/bin/python", "/opt/media.py"]
-    environment:
-      MEDIA_SERVICE: seerr
-      MEDIA_URL: ${SEERR_URL:-http://host.docker.internal:9079}
-      MEDIA_API_KEY: ${SEERR_API_KEY:?Set SEERR_API_KEY in .env}
-      MCP_PROXY_AUTH_TOKEN: ${SEERR_MCP_AUTH_TOKEN:?Set SEERR_MCP_AUTH_TOKEN in .env}
+networks:
+  gateway:
+    external: true
+    name: ${LITELLM_NETWORK:-lite-llm_default}
 
 volumes:
   google_search_console_reports:

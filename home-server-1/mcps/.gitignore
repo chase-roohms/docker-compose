@@ -1,2 +1,5 @@
 # Google service-account private keys; never commit these files.
 /secrets/
+/nzb-inbox/
+/.env.*
+!/.env.example
