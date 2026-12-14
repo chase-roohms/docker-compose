@@ -3,7 +3,7 @@
 Both services join the existing path:
 
 ```text
-ChatGPT → existing OpenAI tunnel → LiteLLM :4000/mcp
+ChatGPT → Web Analytics tunnel → LiteLLM :4000/mcp/google_analytics,google_search_console
                                   ├─ Google Analytics :8994/mcp
                                   └─ Search Console   :8995/mcp
 ```
@@ -133,20 +133,10 @@ Substitute your LAN IP/ports if changed. Use those exact addresses: the proxy's
 Host allowlist is generated from the same Compose variables. `localhost` inside
 LiteLLM refers to the LiteLLM container, not these services.
 
-Edit the **existing tunnel's dedicated LiteLLM virtual key** and add these two
-servers to its MCP permissions while preserving its existing grants. If the key
-belongs to a restricted team, grant the servers there as well. Use the server IDs
-shown in LiteLLM when configuring `object_permission.mcp_servers` through the API;
-UI-created IDs may differ from the friendly aliases. Keep the tunnel on its
-dedicated virtual key, not the LiteLLM master key.
-
-Verify discovery using that same virtual key (set `LITELLM_VIRTUAL_KEY` privately
-in your shell; it is not a Google token):
-
-```bash
-curl --fail-with-body -sS http://localhost:4000/mcp-rest/tools/list \
-  -H "Authorization: Bearer $LITELLM_VIRTUAL_KEY"
-```
+Grant only these two servers to the **Web Analytics** virtual key.
+Use their IDs in `object_permission.mcp_servers` and their aliases in the URL.
+Follow the [grouped tunnel setup](../openai-mcp-tunnel/) and run
+`python3 check_groups.py` there to verify discovery and isolation.
 
 Confirm tools from both new servers, including `get_account_summaries`,
 `run_report`, `gsc_sites`, and `gsc_query`. Then use LiteLLM's MCP tool tester to
@@ -154,19 +144,12 @@ call `get_account_summaries` and `gsc_sites` with `{}`. A successful tools list
 does not verify Google credentials. Check returned properties, then run one
 small report on an intended property before relying on the integration.
 
-## 4. Refresh the existing tunnel connection
+## 4. Refresh Web Analytics
 
-Keep the current tunnel target at LiteLLM's `/mcp`; no new tunnel or Google callback
-URL is needed. Once discovery and actual Google calls work through LiteLLM:
+After changes, run `docker compose up -d --no-deps analytics` in
+`../openai-mcp-tunnel` and refresh the Web Analytics plugin's tools in
+ChatGPT. No Google callback URL is needed.
 
-```bash
-cd ../openai-mcp-tunnel
-docker compose restart tunnel-client
-docker compose logs --tail=50 tunnel-client
-```
-
-Refresh the existing ChatGPT plugin's tool discovery/reconnect it if the new tools
-do not appear. See the [existing tunnel setup](../openai-mcp-tunnel/README.md).
 Try: "List my GA4 properties and Search Console sites," then "Compare organic
 search clicks and GA4 organic traffic for the last complete month."
 
