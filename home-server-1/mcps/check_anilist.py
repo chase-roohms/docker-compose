@@ -52,6 +52,20 @@ async def check():
                 "anilist_pick",
             } <= tools.keys()
 
+            for name in ("anilist_rate", "anilist_add_to_list"):
+                schema = tools[name].inputSchema
+                raw = schema["properties"]["scoreRaw"]
+                assert (
+                    raw["type"] == "integer"
+                    and raw["minimum"] == 0
+                    and raw["maximum"] == 100
+                )
+                assert schema["properties"]["score"]["maximum"] == 100
+                assert not {"score", "scoreRaw"}.intersection(
+                    schema.get("required", [])
+                )
+            print("Exact 100-point inputs verified")
+
             async def read(name, **args):
                 assert tools[name].annotations.readOnlyHint is True
                 result = await session.call_tool(name, args)

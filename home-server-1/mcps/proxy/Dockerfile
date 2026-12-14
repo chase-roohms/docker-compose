@@ -24,26 +24,6 @@ USER mcp
 WORKDIR /reports
 CMD ["--", "/opt/server/bin/mcp-google-search-console", "serve"]
 
-# Build gavxm/ani-mcp v0.15.8 from its original source and dependency lockfile.
-FROM node:24-bookworm-slim AS ani-build
-WORKDIR /build
-ADD --checksum=sha256:b7559ec019ee3a1ab5b57a952aae3e2f5eb3cd522fc23fe7daa43e828ef710d0 \
-    https://codeload.github.com/gavxm/ani-mcp/tar.gz/af4e721637a6b85ad8c739a70a7787965c3b5d72 /tmp/ani-mcp.tar.gz
-RUN tar -xzf /tmp/ani-mcp.tar.gz --strip-components=1 \
-    && npm ci --no-audit --no-fund \
-    && npm run build \
-    && npm prune --omit=dev --no-audit --no-fund
-
-FROM proxy AS anilist
-COPY --from=ani-build /usr/local/bin/node /usr/local/bin/node
-WORKDIR /opt/ani-mcp
-COPY --from=ani-build /build/package.json ./
-COPY --from=ani-build /build/node_modules ./node_modules
-COPY --from=ani-build /build/dist ./dist
-COPY --chmod=755 run-ani-mcp.sh /opt/run-ani-mcp.sh
-USER mcp
-CMD ["--", "/opt/run-ani-mcp.sh"]
-
 # Upstream lodordev/mcp-tautulli 1.3.1, with FastMCP from its uv.lock.
 FROM proxy AS tautulli
 RUN /opt/server/bin/pip install --no-cache-dir "fastmcp==3.2.3" \
