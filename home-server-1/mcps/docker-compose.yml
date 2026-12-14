@@ -154,7 +154,7 @@ services:
     build:
       context: ./proxy
       target: anilist
-    image: local/anilist-mcp:2-proxy0.15.2
+    image: local/gavxm-ani-mcp:0.15.8-proxy0.15.2
     restart: unless-stopped
     init: true
     ports:
@@ -163,8 +163,7 @@ services:
       - --allowed-host
       - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${ANILIST_MCP_PORT:-8996}"
       - --
-      - /opt/server/bin/python
-      - /opt/anilist.py
+      - /opt/run-ani-mcp.sh
     environment:
       MCP_PROXY_AUTH_TOKEN: ${ANILIST_MCP_AUTH_TOKEN:?Set ANILIST_MCP_AUTH_TOKEN in .env}
       ANILIST_USERNAME: ${ANILIST_USERNAME:-}

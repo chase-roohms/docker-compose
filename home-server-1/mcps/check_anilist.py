@@ -1,7 +1,6 @@
 """Run inside anilist-mcp with the server interpreter. Makes live read calls."""
 
 import asyncio
-import json
 import os
 
 import httpx
@@ -31,44 +30,52 @@ async def check():
             ClientSession(read, write) as session,
         ):
             await session.initialize()
-            tools = (await session.list_tools()).tools
-            writable = bool(os.getenv("ANILIST_ACCESS_TOKEN", "").strip()) and (
-                os.getenv("ANILIST_READ_ONLY", "true").lower() == "false"
-            )
-            reads = {
-                "get_profile",
-                "get_list",
-                "search_media",
-                "get_media",
-                "get_recommendations",
-            }
+            tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+            print("Tools discovered:", len(tools))
+            assert len(tools) == 55
+            assert all(name.startswith("anilist_") for name in tools)
+            for name in (
+                "add_to_list",
+                "update_progress",
+                "rate",
+                "delete_from_list",
+                "batch_update",
+                "undo",
+                "activity",
+                "favourite",
+                "react",
+            ):
+                assert tools["anilist_" + name].annotations.readOnlyHint is False, name
+            assert {
+                "anilist_taste",
+                "anilist_watch_order",
+                "anilist_pick",
+            } <= tools.keys()
 
-            edits = (
-                {"add_to_watchlist", "update_list_entry", "remove_list_entry"}
-                if writable
-                else set()
-            )
-            assert {t.name for t in tools} == reads | edits
-            for tool in tools:
-                assert tool.annotations.readOnlyHint == (tool.name in reads)
-            print("List management enabled:", writable)
-
-            async def call(name, **args):
+            async def read(name, **args):
+                assert tools[name].annotations.readOnlyHint is True
                 result = await session.call_tool(name, args)
                 assert not result.isError, name
                 print(name, "OK")
-                return result.structuredContent or json.loads(result.content[0].text)
+                return result.content[0].text
 
-            search = await call("search_media", title="Cowboy Bebop")
-            assert any(m["id"] == 1 for m in search["media"])
-            assert (await call("get_media", media_id=1))["id"] == 1
-            assert (await call("get_recommendations", media_id=1))["nodes"]
-            if os.getenv("ANILIST_USERNAME") or os.getenv("ANILIST_ACCESS_TOKEN"):
-                profile = await call("get_profile")
-                entries = await call("get_list", limit=5)
-                assert profile["id"] and isinstance(entries["mediaList"], list)
-                print("Watchlist entries on first page:", len(entries["mediaList"]))
-            assert (await session.call_tool("get_list", {"limit": 26})).isError
+            identity = await read("anilist_whoami")
+            username = os.getenv("ANILIST_USERNAME")
+            if os.getenv("ANILIST_READ_ONLY", "true") == "false":
+                assert identity.startswith("Authenticated as:")
+                if username:
+                    assert (
+                        identity.splitlines()[0].casefold()
+                        == f"Authenticated as: {username}".casefold()
+                    )
+                print("Authenticated account verified")
+            else:
+                assert "ANILIST_TOKEN is not set" in identity
+            search = await read("anilist_search", query="Cowboy Bebop")
+            assert "Cowboy Bebop" in search
+            if username:
+                entries = await read("anilist_list", type="ANIME", limit=5)
+                assert username.casefold() in entries.casefold()
 
 
 asyncio.run(check())

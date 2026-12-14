@@ -1,4 +1,4 @@
 *
 !Dockerfile
 !healthcheck.py
-!anilist.py
+!run-ani-mcp.sh
