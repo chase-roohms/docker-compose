@@ -51,5 +51,5 @@ services:
     environment:
       <<: *runtime
       CONTROL_PLANE_TUNNEL_ID: ${MEDIA_TUNNEL_ID:?Set MEDIA_TUNNEL_ID}
-      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/tautulli"
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/tautulli,sonarr,radarr,seerr"
       LITELLM_MCP_AUTH_HEADER: "Bearer ${MEDIA_MCP_KEY:?Set MEDIA_MCP_KEY}"

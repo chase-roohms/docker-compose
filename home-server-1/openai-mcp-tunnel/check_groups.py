@@ -15,7 +15,7 @@ EXPECTED = {
         "google_analytics": "google_analytics-",
         "google_search_console": "google_search_console-",
     },
-    "media": {"tautulli": "tautulli_"},
+    "media": {"tautulli": "tautulli_", "sonarr": "sonarr-", "radarr": "radarr-", "seerr": "seerr-"},
 }
 
 

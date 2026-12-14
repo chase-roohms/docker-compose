@@ -31,3 +31,11 @@ RUN /opt/server/bin/pip install --no-cache-dir "fastmcp==3.2.3" \
 USER mcp
 WORKDIR /home/mcp
 CMD ["--", "/opt/server/bin/mcp-tautulli"]
+
+# The media tools use the same MCP SDK as the proxy.
+FROM proxy AS media
+RUN /opt/proxy/bin/pip install --no-cache-dir mcp==1.30.0
+COPY media.py /opt/media.py
+USER mcp
+WORKDIR /home/mcp
+CMD ["--", "/opt/proxy/bin/python", "/opt/media.py"]
