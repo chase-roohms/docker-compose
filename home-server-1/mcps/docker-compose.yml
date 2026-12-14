@@ -181,8 +181,8 @@ services:
       start_period: 90s
 
   arrchimedes:
-    # v0.1.0, multi-platform GHCR release. Only the LiteLLM network needs HTTP access.
-    image: ghcr.io/chase-roohms/arrchimedes@sha256:66d717ee82172334c4b7510a59bb8e71961b5aa936fe305b99b85d8dde079b12
+    # v0.2.0, multi-platform GHCR release. Only the LiteLLM network needs HTTP access.
+    image: ghcr.io/chase-roohms/arrchimedes@sha256:86a6263ee7fbc94f9d107970933eadcccd2e22baca20d5219449059e5e2041bf
     restart: unless-stopped
     init: true
     networks: [gateway]
@@ -197,7 +197,7 @@ services:
     environment:
       ARRCHIMEDES_HOSTS: localhost,127.0.0.1,arrchimedes
       ARRCHIMEDES_TOKEN: ${ARRCHIMEDES_TOKEN:?Set ARRCHIMEDES_TOKEN}
-      ARRCHIMEDES_APPROVAL: operator
+      ARRCHIMEDES_APPROVAL: ${ARRCHIMEDES_APPROVAL:-operator}
       ARRCHIMEDES_WRITES: ${ARRCHIMEDES_WRITES:-}
       ARRCHIMEDES_TOOLS: ${ARRCHIMEDES_TOOLS:-}
       ARRCHIMEDES_TTL: ${ARRCHIMEDES_TTL:-300}
