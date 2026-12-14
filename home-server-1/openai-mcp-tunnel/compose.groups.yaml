@@ -1,0 +1,55 @@
+name: openai-mcp-tunnel
+
+x-client: &client
+  image: ghcr.io/openai/tunnel-client:v0.0.21
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-runtime: &runtime
+  CONTROL_PLANE_API_KEY: ${CONTROL_PLANE_API_KEY:?Set CONTROL_PLANE_API_KEY}
+  MCP_EXTRA_HEADERS: "Authorization: env:LITELLM_MCP_AUTH_HEADER"
+  MCP_OAUTH_DISCOVERY: "disabled"
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+
+services:
+  anilist:
+    <<: *client
+    environment:
+      <<: *runtime
+      CONTROL_PLANE_TUNNEL_ID: ${ANILIST_TUNNEL_ID:?Set ANILIST_TUNNEL_ID}
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/anilist"
+      LITELLM_MCP_AUTH_HEADER: "Bearer ${ANILIST_MCP_KEY:?Set ANILIST_MCP_KEY}"
+
+  gramps:
+    <<: *client
+    environment:
+      <<: *runtime
+      CONTROL_PLANE_TUNNEL_ID: ${GRAMPS_TUNNEL_ID:?Set GRAMPS_TUNNEL_ID}
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/Gramps"
+      LITELLM_MCP_AUTH_HEADER: "Bearer ${GRAMPS_MCP_KEY:?Set GRAMPS_MCP_KEY}"
+
+  legendkeeper:
+    <<: *client
+    environment:
+      <<: *runtime
+      CONTROL_PLANE_TUNNEL_ID: ${LEGENDKEEPER_TUNNEL_ID:?Set LEGENDKEEPER_TUNNEL_ID}
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/LegendKeeper"
+      LITELLM_MCP_AUTH_HEADER: "Bearer ${LEGENDKEEPER_MCP_KEY:?Set LEGENDKEEPER_MCP_KEY}"
+
+  analytics:
+    <<: *client
+    environment:
+      <<: *runtime
+      CONTROL_PLANE_TUNNEL_ID: ${ANALYTICS_TUNNEL_ID:?Set ANALYTICS_TUNNEL_ID}
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/google_analytics,google_search_console"
+      LITELLM_MCP_AUTH_HEADER: "Bearer ${ANALYTICS_MCP_KEY:?Set ANALYTICS_MCP_KEY}"
+
+  media:
+    <<: *client
+    environment:
+      <<: *runtime
+      CONTROL_PLANE_TUNNEL_ID: ${MEDIA_TUNNEL_ID:?Set MEDIA_TUNNEL_ID}
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://host.docker.internal:4000/mcp}/tautulli"
+      LITELLM_MCP_AUTH_HEADER: "Bearer ${MEDIA_MCP_KEY:?Set MEDIA_MCP_KEY}"

@@ -105,9 +105,8 @@ reads without applying edits. The container health probe checks the proxy only.
 Keep the existing LiteLLM registration and tunnel key when upgrading. For a new
 installation register `anilist` using Streamable HTTP at
 `http://192.168.1.113:8996/mcp` (adjust IP and port as needed) with the
-`ANILIST_MCP_AUTH_TOKEN` bearer value. Grant the restricted server to the existing
-tunnel key alongside its other grants. Verify `anilist_whoami` and `anilist_list`
-through the gateway. Refresh tools in the Home Lab MCPs plugin after upgrading.
+`ANILIST_MCP_AUTH_TOKEN` bearer value. Grant the restricted server only to the AniList tunnel key. Verify `anilist_whoami` and `anilist_list`
+through the gateway. Refresh tools in the AniList plugin after upgrading.
 
 ## Tautulli
 
@@ -133,8 +132,8 @@ tool discovery and Tautulli responses without printing playback details.
 Register `tautulli` in LiteLLM using Streamable HTTP at
 `http://192.168.1.113:8997/mcp` (use your configured LAN IP and port) with the
 proxy bearer token. Disable public access and access for all keys. Add the server
-ID to the existing tunnel key's MCP grants, preserving its other grants.
-Verify `tautulli_activity` through the gateway and refresh Home Lab MCPs discovery.
+ID to the Home Media key's MCP grants.
+Verify `tautulli_activity` through the gateway and refresh Home Media discovery.
 
 ## Register in LiteLLM
 
@@ -142,7 +141,7 @@ Use **MCP Servers → Add** in your existing LiteLLM admin interface:
 
 | Field | Value |
 | --- | --- |
-| Name | `gramps` |
+| Name | `Gramps` |
 | Transport | Streamable HTTP |
 | URL | `http://192.168.1.113:8992/mcp` |
 | Authentication | Bearer token |
@@ -152,7 +151,7 @@ Add a second MCP server in the LiteLLM UI:
 
 | Field | Value |
 | --- | --- |
-| Name | `legendkeeper` |
+| Name | `LegendKeeper` |
 | Transport | Streamable HTTP |
 | URL | `http://192.168.1.113:8993/mcp` |
 | Authentication | Bearer token |
@@ -160,14 +159,10 @@ Add a second MCP server in the LiteLLM UI:
 
 If `MCP_BIND_IP`, `GRAMPS_MCP_PORT`, or `LEGENDKEEPER_MCP_PORT` changed, substitute your actual URLs. LiteLLM already runs on the same server and can reach the published LAN endpoint without a new Docker network.
 
-Then verify with your existing LiteLLM virtual key:
-
-```bash
-curl -sS http://localhost:4000/mcp-rest/tools/list \
-  -H "Authorization: Bearer YOUR_LITELLM_VIRTUAL_KEY"
-```
-
-After LiteLLM lists Gramps and LegendKeeper tools, grant the existing LiteLLM virtual key access to the new LegendKeeper tools, then restart the existing OpenAI tunnel client to retry MCP initialization. ChatGPT's tunnel connects to LiteLLM; **do not point the OpenAI tunnel at either MCP service directly** if you want one aggregated gateway.
+Use separate virtual keys for Gramps Genealogy and LegendKeeper.
+Match alias case to the gateway registration. The deployed aliases are
+`Gramps` and `LegendKeeper`. Follow the [grouped tunnel setup](../openai-mcp-tunnel/)
+to verify isolation and refresh the relevant ChatGPT plugin after changes.
 
 ## Security and future writes
 
