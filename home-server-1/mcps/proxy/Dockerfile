@@ -23,19 +23,3 @@ RUN /opt/server/bin/pip install --no-cache-dir mcp-google-search-console==4.0.0 
 USER mcp
 WORKDIR /reports
 CMD ["--", "/opt/server/bin/mcp-google-search-console", "serve"]
-
-# Upstream lodordev/mcp-tautulli 1.3.1, with FastMCP from its uv.lock.
-FROM proxy AS tautulli
-RUN /opt/server/bin/pip install --no-cache-dir "fastmcp==3.2.3" \
-    "mcp-tautulli @ https://files.pythonhosted.org/packages/dc/79/b9b6217369d2bd0967a037568a2d06e009bed0e239776c47e7dea0004125/mcp_tautulli-1.3.1-py3-none-any.whl#sha256=31a1086434715803fb32cc057781ca95255613f7b9071dd9cae28d29897bf0d0"
-USER mcp
-WORKDIR /home/mcp
-CMD ["--", "/opt/server/bin/mcp-tautulli"]
-
-# The media tools use the same MCP SDK as the proxy.
-FROM proxy AS media
-RUN /opt/proxy/bin/pip install --no-cache-dir mcp==1.30.0
-COPY media.py /opt/media.py
-USER mcp
-WORKDIR /home/mcp
-CMD ["--", "/opt/proxy/bin/python", "/opt/media.py"]

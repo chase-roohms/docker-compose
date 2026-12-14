@@ -1,10 +1,10 @@
 # MCPs
 
-Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, **AniList MCP**, **Tautulli MCP**, **Sonarr MCP**, **Radarr MCP**, and **Seerr MCP**.
+This Compose project runs Gramps Web, LegendKeeper, Google Analytics, Google Search Console, AniList and [Arrchimedes](https://github.com/chase-roohms/arrchimedes) on `home-server-1`.
 
 For the Google services, follow [Google setup and LiteLLM/tunnel integration](GOOGLE-SETUP.md)
 first: enable the APIs, mount the service-account keys, and set the two Google proxy
-tokens. Set the AniList proxy token and the Tautulli and media credentials below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
+tokens. Set the AniList proxy token and the Arrchimedes token and media credentials below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
 
 Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`. Neither existing stack needs to be modified.
 
@@ -108,72 +108,60 @@ installation register `anilist` using Streamable HTTP at
 `ANILIST_MCP_AUTH_TOKEN` bearer value. Grant the restricted server only to the AniList tunnel key. Verify `anilist_whoami` and `anilist_list`
 through the gateway. Refresh tools in the AniList plugin after upgrading.
 
-## Tautulli
+## Home Media with Arrchimedes
 
-[lodordev/mcp-tautulli 1.3.1](https://github.com/lodordev/mcp-tautulli/tree/ac421688cae4b55a77eb58673cf7e9e4d52a0fed)
-provides 19 read-only Plex monitoring tools. The image installs the upstream
-wheel with a SHA-256 check and runs it behind the existing authenticated proxy.
-The default URL reaches Tautulli on port 9091 published by the arr stack.
+Arrchimedes handles Sonarr, Radarr, Seerr, Tautulli, Plex, Bazarr, Prowlarr,
+qBittorrent and SABnzbd. It joins the existing `lite-llm_default` Docker network
+and publishes no host ports. Start LiteLLM first. If the network is renamed, set
+`LITELLM_NETWORK` accordingly. Stop and remove the Arrchimedes container before
+removing that network. Other MCP services keep their existing LAN endpoints.
 
-Merge the four `TAUTULLI_*` settings from `.env.example` into the private
-mode-600 `.env`. Copy `TAUTULLI_API_KEY` from Tautulli's Settings → Web Interface
-and generate `TAUTULLI_MCP_AUTH_TOKEN` separately with `openssl rand -hex 32`.
-Only the latter goes into LiteLLM. Keep access restricted because the tools can
-return viewing history, names and client IP addresses.
-
-```bash
-docker compose config --quiet
-docker compose up -d --build --no-deps --wait tautulli-mcp
-docker compose exec -T tautulli-mcp /opt/proxy/bin/python - < check_tautulli.py
-```
-
-The health check probes the proxy. The live check also verifies authentication,
-tool discovery and Tautulli responses without printing playback details.
-Register `tautulli` in LiteLLM using Streamable HTTP at
-`http://192.168.1.113:8997/mcp` (use your configured LAN IP and port) with the
-proxy bearer token. Disable public access and access for all keys. Add the server
-ID to the Home Media key's MCP grants.
-Verify `tautulli_activity` through the gateway and refresh Home Media discovery.
-
-## Sonarr, Radarr and Seerr
-
-Three instances of [media.py](proxy/media.py) run in separate containers.
-Each has its own credentials and exposes only fixed GET operations. There
-is no generic URL, request submission, approval, search command, download
-or deletion tool. The local library search filters titles in memory.
-Seerr searches and title lookups may query external metadata providers.
-
-| Service | App port | LAN proxy port | Read tools |
-| --- | --- | --- | --- |
-| sonarr | 9072 | 8998 | library, episodes, missing, calendar, queue, history, health |
-| radarr | 9073 | 8999 | library, calendar, queue, history, health |
-| seerr | 9079 | 9000 | search, requests_list, request_status, request_counts |
-
-Merge the three sets of media variables from .env.example into the private
-mode-600 .env before invoking Compose. For each service, set its API_KEY
-from the application's General settings and generate a unique MCP_AUTH_TOKEN
-with `openssl rand -hex 32`. Only the latter belongs in LiteLLM. The app keys
-can authorize writes outside these tools. Keep them out of Git, logs, and
-ChatGPT. Docker administrators can inspect the container environment.
+1. Copy the Arrchimedes settings from `.env.example` to the private `.env`.
+   Generate an independent `ARRCHIMEDES_TOKEN` with `openssl rand -hex 32`.
+   Supply each service's base URL and its own credential. Use a Plex token and
+   a qBittorrent WebUI API key. Omit credentials for unused integrations.
+2. Leave `ARRCHIMEDES_WRITES` empty for read-only use. To allow write proposals,
+   set it to the comma-separated service names in `.env.example`. The server
+   enforces operator approval. `ARRCHIMEDES_TOOLS` can further limit discovery
+   to specific tool names. Retain a health or list tool for each active service
+   when using the verification script.
+3. The gitignored `nzb-inbox` is mounted read-only. Place only trusted NZB files
+   there with read access for UID 10001. The upload tool checks the file digest
+   at approval and submits it paused by default.
+4. Start only the media service and test authentication and live reads.
 
 ```sh
+mkdir -p nzb-inbox
 docker compose config --quiet
-docker compose up -d --build --no-deps --wait sonarr-mcp radarr-mcp seerr-mcp
-for name in sonarr radarr seerr; do
-  docker compose exec -T "$name-mcp" /opt/proxy/bin/python - < check_media.py
-done
+docker compose pull arrchimedes
+docker compose up -d --no-deps --wait arrchimedes
+docker compose exec -T arrchimedes python - < check_arrchimedes.py
 ```
 
-The live check verifies proxy authentication, host validation, read-only
-annotations, pagination limits and sample reads. It searches Seerr for
-Inception and skips detail lookups when the relevant list is empty.
+Register `arrchimedes` in LiteLLM as Streamable HTTP at
+`http://arrchimedes:8000/mcp` with the dedicated bearer token. Disable public
+access and access for all keys. Map each tool name to itself so the service
+prefix is preserved. Give only this server ID to the Home Media virtual key.
+Follow the [tunnel guide](../openai-mcp-tunnel/) for isolation checks, then
+refresh Home Media in ChatGPT. Recheck the mapping after changes to the catalog.
 
-Register each lower-case service alias above with Streamable HTTP at
-`http://<MCP_BIND_IP>:<LAN proxy port>/mcp` using its proxy bearer token.
-Disable public access and access for all keys. Add the three IDs alongside
-Tautulli on the Home Media key only. Follow the
-[Home Media tunnel guide](../openai-mcp-tunnel/) to check isolation and
-refresh ChatGPT. LiteLLM prefixes the tool names with each service alias.
+### Reviewing write requests
+
+A write tool returns a proposal. Review its target, flags and consequences
+before acting. From this directory, replace `REQUEST_ID` with the returned ID.
+
+```sh
+docker compose exec arrchimedes arrchimedes pending
+docker compose exec arrchimedes arrchimedes show REQUEST_ID
+docker compose exec arrchimedes arrchimedes approve REQUEST_ID
+# Or decline a pending request
+docker compose exec arrchimedes arrchimedes reject REQUEST_ID
+```
+
+Approval displays the arguments and requires typing `approve`. The client
+can check `arrchimedes_status`. The MCP client cannot confirm. Requests
+expire after five minutes by default and are discarded on restart. Check
+upstream state before retrying any change with an uncertain outcome.
 
 ## Register in LiteLLM
 
@@ -206,9 +194,9 @@ to verify isolation and refresh the relevant ChatGPT plugin after changes.
 
 ## Security and future writes
 
-- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–9000 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
+- Arrchimedes uses a private Docker network. Keep the other MCP ports 8992–8996 restricted to the LAN. Keep their separate bearer tokens out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
 - `.env` is excluded by the repository's root `.gitignore`. Docker administrators can inspect container environment variables.
-- **Read-only is enabled by default for all nine services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
+- The example configuration starts in read-only mode. After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
 - For safety, `GRAMPS_CONFIRMATION=required` with stateless HTTP prevents delete, merge and undo tools from executing even after read-only is disabled. Only revisit these settings if you deliberately want those operations and understand the confirmation behavior.
 - Gramps and LegendKeeper need no local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. Their MCP services communicate with their APIs.
 - LegendKeeper image uploading from local disk is not configured in this stack. URL-based upload support depends on LegendKeeper MCP settings.

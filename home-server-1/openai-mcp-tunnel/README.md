@@ -1,6 +1,6 @@
 # ChatGPT MCP tunnels
 
-The [MCP stack](../mcps/) runs all nine servers together. LiteLLM keeps one
+The [MCP stack](../mcps/) runs six servers together. LiteLLM keeps one
 registration per server. This Compose project runs an outbound OpenAI tunnel
 client per ChatGPT plugin. Each client has a private LiteLLM virtual key and
 an explicit list of server aliases in its URL. No inbound ports are published.
@@ -11,7 +11,7 @@ an explicit list of server aliases in its URL. No inbound ports are published.
 | Gramps Genealogy | gramps | Gramps | How are these two relatives connected? |
 | LegendKeeper | legendkeeper | LegendKeeper | Find my campaign notes about this city. |
 | Web Analytics | analytics | google_analytics,google_search_console | Compare GA4 organic visits with Google Search clicks. |
-| Home Media | media | tautulli,sonarr,radarr,seerr | What is playing on Plex, and which requested movies are still downloading? |
+| Home Media | media | arrchimedes | What is playing on Plex, and which requested movies are still downloading? |
 
 ## New deployment
 
@@ -23,7 +23,7 @@ an explicit list of server aliases in its URL. No inbound ports are published.
    `allowed_routes=["/mcp","/mcp/{subpath}"]` and
    `models=["no-default-models"]`. Check team and access group inheritance.
    The URL limits discovery. The virtual key enforces access even at /mcp.
-3. In LiteLLM, set tool display names on AniList and Tautulli to each
+3. In LiteLLM, set tool display names on AniList and Arrchimedes to each
    upstream name verbatim. For example, use
    `tool_name_to_display_name={"anilist_search":"anilist_search", ...}`
    for all AniList tools. This keeps LiteLLM from adding a second prefix.
@@ -90,14 +90,11 @@ On Linux, set COMPOSE_FILE in the private .env to select the deployment.
 
 ## Adding services
 
-For another related read-only integration,
-add the server to the existing MCP stack and register it privately in
-LiteLLM. Add its server ID to the media key, append its alias to the
-comma-separated media path, and update EXPECTED in check_groups.py.
-Run the check, then `docker compose up -d --no-deps media`. Refresh Home
-Media and update its description to reflect what is actually available.
-Keep request approvals, downloads, deletions or administrative actions on
-a separately scoped key and plugin if they require different permissions.
+For another supported Home Media integration, configure it in
+[Arrchimedes](../mcps/#home-media-with-arrchimedes), run the read checks,
+and update the identity name mapping in LiteLLM. Its URL and tunnel key stay
+the same. Run `python3 check_groups.py` and refresh the Home Media catalog in
+ChatGPT. Changes require local operator approval in the MCP stack.
 
 For an unrelated service, add a new group using the same client and
 runtime anchors, a new key and tunnel ID, and a new EXPECTED entry.
