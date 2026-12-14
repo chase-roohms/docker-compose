@@ -1,10 +1,10 @@
 # MCPs
 
-Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, and **AniList MCP**.
+Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, **AniList MCP**, and **Tautulli MCP**.
 
 For the Google services, follow [Google setup and LiteLLM/tunnel integration](GOOGLE-SETUP.md)
 first: enable the APIs, mount the service-account keys, and set the two Google proxy
-tokens. Set the AniList proxy token below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
+tokens. Set the AniList proxy token and both Tautulli credentials below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
 
 Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`. Neither existing stack needs to be modified.
 
@@ -100,6 +100,33 @@ tunnel key alongside its other grants. Verify `anilist_whoami` and `anilist_list
 through the gateway. Refresh tools in the Home Lab MCPs plugin after upgrading.
 The previous Python server's tool names are replaced by the upstream ones.
 
+## Tautulli
+
+[lodordev/mcp-tautulli 1.3.1](https://github.com/lodordev/mcp-tautulli/tree/ac421688cae4b55a77eb58673cf7e9e4d52a0fed)
+provides 19 read-only Plex monitoring tools. The image installs the upstream
+wheel with a SHA-256 check and runs it behind the existing authenticated proxy.
+The default URL reaches Tautulli on port 9091 published by the arr stack.
+
+Merge the four `TAUTULLI_*` settings from `.env.example` into the private
+mode-600 `.env`. Copy `TAUTULLI_API_KEY` from Tautulli's Settings → Web Interface
+and generate `TAUTULLI_MCP_AUTH_TOKEN` separately with `openssl rand -hex 32`.
+Only the latter goes into LiteLLM. Keep access restricted because the tools can
+return viewing history, names and client IP addresses.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build --no-deps --wait tautulli-mcp
+docker compose exec -T tautulli-mcp /opt/proxy/bin/python - < check_tautulli.py
+```
+
+The health check probes the proxy. The live check also verifies authentication,
+tool discovery and Tautulli responses without printing playback details.
+Register `tautulli` in LiteLLM using Streamable HTTP at
+`http://192.168.1.113:8997/mcp` (use your configured LAN IP and port) with the
+proxy bearer token. Disable public access and access for all keys. Add the server
+ID to the existing tunnel key's MCP grants, preserving its other grants.
+Verify `tautulli_activity` through the gateway and refresh Home Lab MCPs discovery.
+
 ## Register in LiteLLM
 
 Use **MCP Servers → Add** in your existing LiteLLM admin interface:
@@ -135,9 +162,9 @@ After LiteLLM lists Gramps and LegendKeeper tools, grant the existing LiteLLM vi
 
 ## Security and future writes
 
-- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8996 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
+- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8997 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
 - `.env` is excluded by the repository's root `.gitignore`. Docker administrators can inspect container environment variables.
-- **Read-only is enabled by default for all five services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
+- **Read-only is enabled by default for all six services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
 - For safety, `GRAMPS_CONFIRMATION=required` with stateless HTTP prevents delete, merge and undo tools from executing even after read-only is disabled. Only revisit these settings if you deliberately want those operations and understand the confirmation behavior.
 - Gramps and LegendKeeper need no local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. Their MCP services communicate with their APIs.
 - LegendKeeper image uploading from local disk is not configured in this stack. URL-based upload support depends on LegendKeeper MCP settings.
