@@ -120,14 +120,14 @@ removing that network. Other MCP services keep their existing LAN endpoints.
    Generate an independent `ARRCHIMEDES_TOKEN` with `openssl rand -hex 32`.
    Supply each service's base URL and its own credential. Use a Plex token and
    a qBittorrent WebUI API key. Omit credentials for unused integrations.
-2. Leave `ARRCHIMEDES_WRITES` empty for read-only use. To allow write proposals,
-   set it to the comma-separated service names in `.env.example`. The server
-   enforces operator approval. `ARRCHIMEDES_TOOLS` can further limit discovery
+2. Leave `ARRCHIMEDES_WRITES` empty for read-only use. To enable writes,
+   set it to the comma-separated service names in `.env.example`. Choose an
+   approval mode below. `ARRCHIMEDES_TOOLS` can further limit discovery
    to specific tool names. Retain a health or list tool for each active service
    when using the verification script.
 3. The gitignored `nzb-inbox` is mounted read-only. Place only trusted NZB files
    there with read access for UID 10001. The upload tool checks the file digest
-   at approval and submits it paused by default.
+   before submission and submits it paused by default.
 4. Start only the media service and test authentication and live reads.
 
 ```sh
@@ -145,7 +145,22 @@ prefix is preserved. Give only this server ID to the Home Media virtual key.
 Follow the [tunnel guide](../openai-mcp-tunnel/) for isolation checks, then
 refresh Home Media in ChatGPT. Recheck the mapping after changes to the catalog.
 
-### Reviewing write requests
+### ChatGPT permissions
+
+Set the Home Media plugin's action permissions in ChatGPT before selecting
+`ARRCHIMEDES_APPROVAL=host` in the private `.env`. The low-risk setting lets
+ChatGPT handle routine actions automatically and review important changes.
+Arrchimedes executes enabled writes immediately when the tool call arrives.
+Anyone with the bearer token or a gateway key scoped to this server can
+write directly. Keep both credentials private and check tunnel isolation.
+
+Refresh the LiteLLM tool mapping and instructions, then refresh Home Media
+in ChatGPT after switching modes. Host mode has no pending requests or
+approval commands. Check upstream state before retrying an uncertain write.
+
+### Local review
+
+The default `ARRCHIMEDES_APPROVAL=operator` keeps approval in the container.
 
 A write tool returns a proposal. Review its target, flags and consequences
 before acting. From this directory, replace `REQUEST_ID` with the returned ID.

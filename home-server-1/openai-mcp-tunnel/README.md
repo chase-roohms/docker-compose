@@ -94,7 +94,9 @@ For another supported Home Media integration, configure it in
 [Arrchimedes](../mcps/#home-media-with-arrchimedes), run the read checks,
 and update the identity name mapping in LiteLLM. Its URL and tunnel key stay
 the same. Run `python3 check_groups.py` and refresh the Home Media catalog in
-ChatGPT. Changes require local operator approval in the MCP stack.
+ChatGPT. With [host approval](../mcps/#chatgpt-permissions), ChatGPT applies
+its action permissions and Arrchimedes executes allowed calls immediately.
+Protect the Home Media key because direct callers can bypass ChatGPT prompts.
 
 For an unrelated service, add a new group using the same client and
 runtime anchors, a new key and tunnel ID, and a new EXPECTED entry.

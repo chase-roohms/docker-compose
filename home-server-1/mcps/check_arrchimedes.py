@@ -34,8 +34,8 @@ def read(tool, token):
 
 def main():
     settings = load()
-    if settings.approval != "operator":
-        raise RuntimeError("Home Media requires local operator approval")
+    if settings.approval not in ("operator", "host"):
+        raise RuntimeError("Home Media supports operator or host approval")
     try:
         rpc("tools/list", {}, "invalid")
     except HTTPError as exc:
@@ -85,8 +85,19 @@ def main():
     writes = {
         t["name"].split("_")[0] for t in tools if not t["annotations"]["readOnlyHint"]
     }
-    if writes and "arrchimedes_status" not in names:
-        raise RuntimeError("Missing proposal status control")
+    staged = bool(writes) and settings.approval == "operator"
+    if ("arrchimedes_status" in names) != staged:
+        raise RuntimeError("Proposal controls disagree with the configured mode")
+    for tool in tools:
+        if tool["annotations"]["readOnlyHint"]:
+            continue
+        hint = (
+            "Stages a change for approval."
+            if staged
+            else "Executes immediately when called."
+        )
+        if not tool["description"].endswith(hint):
+            raise RuntimeError(f"Unexpected write behavior for {tool['name']}")
     for service in sorted(settings.endpoints):
         check = checks[service]
         if check not in names:
@@ -97,7 +108,9 @@ def main():
         print(
             service,
             "read passed",
-            "operator-reviewed writes" if service in writes else "read only",
+            f"writes enabled ({settings.approval})"
+            if service in writes
+            else "read only",
         )
     for tool in ("stack_status", "stack_queues"):
         if tool in names and any("error" in row for row in read(tool, token).values()):
