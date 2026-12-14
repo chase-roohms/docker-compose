@@ -154,7 +154,7 @@ services:
     build:
       context: ./proxy
       target: anilist
-    image: local/anilist-mcp:1-proxy0.15.2
+    image: local/anilist-mcp:2-proxy0.15.2
     restart: unless-stopped
     init: true
     ports:
@@ -168,6 +168,7 @@ services:
     environment:
       MCP_PROXY_AUTH_TOKEN: ${ANILIST_MCP_AUTH_TOKEN:?Set ANILIST_MCP_AUTH_TOKEN in .env}
       ANILIST_USERNAME: ${ANILIST_USERNAME:-}
+      ANILIST_READ_ONLY: ${ANILIST_READ_ONLY:-true}
       ANILIST_ACCESS_TOKEN: ${ANILIST_ACCESS_TOKEN:-}
     read_only: true
     tmpfs:
