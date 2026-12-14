@@ -1,10 +1,10 @@
 # MCPs
 
-Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, and **Google Search Console MCP**.
+Dedicated Docker Compose stack for Model Context Protocol servers on `home-server-1`. This stack runs **Gramps Web MCP**, **LegendKeeper MCP**, **Google Analytics MCP**, **Google Search Console MCP**, and **AniList MCP**.
 
 For the Google services, follow [Google setup and LiteLLM/tunnel integration](GOOGLE-SETUP.md)
-first: enable the APIs, mount the service-account keys, and set the two new proxy
-tokens. The guide includes the incremental commands for an already-running stack.
+first: enable the APIs, mount the service-account keys, and set the two Google proxy
+tokens. Set the AniList proxy token below before running any Compose commands. The guide includes the incremental commands for an already-running stack.
 
 Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`. Neither existing stack needs to be modified.
 
@@ -49,6 +49,40 @@ Gramps Web itself remains in `../gramps/`, and LiteLLM remains in `../lite-llm/`
 
 Before starting LegendKeeper, you can verify its credentials independently with `docker compose run --rm legendkeeper-mcp check`. The published `/healthz` endpoint checks process health; it is not a substitute for testing API credentials.
 
+## AniList
+
+The local Python MCP server runs behind the same authenticated HTTP proxy as
+the Google services. It uses fixed read-only [AniList GraphQL](https://docs.anilist.co/)
+queries. Its five tools read profiles, paginated anime and manga lists, search
+results, title details and recommendations. Use `get_list` to confirm entries
+when profile statistics lag behind list changes.
+
+Merge the four `ANILIST_*` settings from `.env.example` into the existing private
+`.env`. Generate a unique `ANILIST_MCP_AUTH_TOKEN` with `openssl rand -hex 32`.
+Compose checks this required variable even for commands targeting other services.
+Set `ANILIST_USERNAME` to use a public profile by default, or supply a username
+on each profile/list call. No AniList login is needed for public data.
+
+Leave `ANILIST_ACCESS_TOKEN` blank unless private reads are intended. An AniList
+OAuth access token makes its owner the default for all callers and may expose
+private lists to everyone with access to this server. Replace expired tokens
+and recreate the container. Keep this token out of LiteLLM and Git.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build --no-deps anilist-mcp
+docker compose ps anilist-mcp
+# After startup, check HTTP authentication, discovery and live AniList reads
+docker compose exec -T anilist-mcp /opt/server/bin/python - < check_anilist.py
+```
+
+Register `anilist` in LiteLLM using Streamable HTTP, the LAN URL
+`http://192.168.1.113:8996/mcp` (adjust IP and port if changed), and the
+`ANILIST_MCP_AUTH_TOKEN` bearer value. Keep access restricted. Add the new
+server ID to the existing tunnel key's MCP permissions, preserving all other
+grants. Verify `get_list` and `search_media` through that key, then refresh the
+existing HomeLab plugin's tools. The proxy health check does not call AniList.
+
 ## Register in LiteLLM
 
 Use **MCP Servers → Add** in your existing LiteLLM admin interface:
@@ -84,9 +118,9 @@ After LiteLLM lists Gramps and LegendKeeper tools, grant the existing LiteLLM vi
 
 ## Security and future writes
 
-- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8995 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
+- All MCP endpoints bind to the **LAN IP only**, not to a public reverse proxy. Do **not** forward ports 8992–8996 on the router. Each has its own bearer token; keep them out of Git. Google keys and report storage are covered in [Google setup](GOOGLE-SETUP.md).
 - `.env` is excluded by the repository's root `.gitignore`. Docker administrators can inspect container environment variables.
-- **Read-only is enabled by default for all four services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
+- **Read-only is enabled by default for all five services.** After backing up your tree, set `GRAMPS_READ_ONLY=false` and recreate the Gramps service to enable create/update tools. Set `LEGENDKEEPER_READ_ONLY=false` and recreate LegendKeeper only when you want its write tools.
 - For safety, `GRAMPS_CONFIRMATION=required` with stateless HTTP prevents delete, merge and undo tools from executing even after read-only is disabled. Only revisit these settings if you deliberately want those operations and understand the confirmation behavior.
 - Gramps and LegendKeeper need no local data volume here. Gramps Web stores the family tree; LegendKeeper stores the campaign data. Their MCP services communicate with their APIs.
 - LegendKeeper image uploading from local disk is not configured in this stack. URL-based upload support depends on LegendKeeper MCP settings.

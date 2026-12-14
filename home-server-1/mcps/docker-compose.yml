@@ -69,7 +69,7 @@ services:
 
   google-analytics-mcp:
     build:
-      context: ./google
+      context: ./proxy
       target: analytics
     image: local/google-analytics-mcp:1.1.1-proxy0.15.2
     restart: unless-stopped
@@ -110,7 +110,7 @@ services:
 
   google-search-console-mcp:
     build:
-      context: ./google
+      context: ./proxy
       target: search-console
     image: local/google-search-console-mcp:4.0.0-proxy0.15.2
     restart: unless-stopped
@@ -136,6 +136,39 @@ services:
         bind:
           create_host_path: false
       - google_search_console_reports:/reports
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "/opt/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  anilist-mcp:
+    build:
+      context: ./proxy
+      target: anilist
+    image: local/anilist-mcp:1-proxy0.15.2
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${ANILIST_MCP_PORT:-8996}:8000"
+    command:
+      - --allowed-host
+      - "${MCP_BIND_IP:?Set MCP_BIND_IP in .env}:${ANILIST_MCP_PORT:-8996}"
+      - --
+      - /opt/server/bin/python
+      - /opt/anilist.py
+    environment:
+      MCP_PROXY_AUTH_TOKEN: ${ANILIST_MCP_AUTH_TOKEN:?Set ANILIST_MCP_AUTH_TOKEN in .env}
+      ANILIST_USERNAME: ${ANILIST_USERNAME:-}
+      ANILIST_ACCESS_TOKEN: ${ANILIST_ACCESS_TOKEN:-}
     read_only: true
     tmpfs:
       - /tmp
