@@ -51,62 +51,54 @@ Before starting LegendKeeper, you can verify its credentials independently with 
 
 ## AniList
 
-The local Python MCP server runs behind the same authenticated HTTP proxy as
-the Google services. It uses fixed [AniList GraphQL](https://docs.anilist.co/)
-operations. Its five read tools read profiles, paginated anime and manga lists, search
-results, title details and recommendations. Use `get_list` to confirm entries
-when profile statistics lag behind list changes.
+[gavxm/ani-mcp v0.15.8](https://github.com/gavxm/ani-mcp/tree/af4e721637a6b85ad8c739a70a7787965c3b5d72)
+runs over stdio behind the same authenticated Streamable HTTP proxy as the
+Google services. The Dockerfile checks the source archive's SHA-256 digest,
+builds with the upstream npm lockfile and copies the compiled server, production
+dependencies and Node runtime into the non-root image. No npm downloads occur at startup.
 
-Merge the five `ANILIST_*` settings from `.env.example` into the existing private
+### Account access
+
+Merge the five `ANILIST_*` settings from `.env.example` into the mode-600 private
 `.env`. Generate a unique `ANILIST_MCP_AUTH_TOKEN` with `openssl rand -hex 32`.
-Compose checks this required variable even for commands targeting other services.
-Set `ANILIST_USERNAME` to use a public profile by default, or supply a username
-on each profile/list call. No AniList login is needed for public data.
+This bearer token authenticates LiteLLM to the proxy. Compose checks it even
+when targeting other services. Existing deployments can keep the same settings.
 
-### Optional account access
+- **Public reads** use `ANILIST_USERNAME` as the default profile. With the default
+  `ANILIST_READ_ONLY=true`, the launcher withholds the account token. Upstream
+  still advertises the full catalog, but authenticated actions cannot run.
+- **Account access** requires `ANILIST_READ_ONLY=false` and a valid
+  [AniList OAuth access token](https://docs.anilist.co/guide/auth/) in
+  `ANILIST_ACCESS_TOKEN`. The launcher passes this to ani-mcp as `ANILIST_TOKEN`.
+  Keep the account token out of Git and LiteLLM. Renew it before expiry and
+  recreate the container. Set the matching username and verify `anilist_whoami`
+  before using writes. The token owner is the account edited by all callers.
 
-Leave `ANILIST_ACCESS_TOKEN` empty for public reads. To connect an account,
-use a personal [AniList OAuth client](https://docs.anilist.co/guide/auth/)
-and set its access token in the private mode-600 `.env`. Keep this token out of
-LiteLLM and Git. AniList tokens have broad access and expire after a year.
-Repeat authorization and recreate the container to renew. All callers share
-the token owner's identity, including access to private entries.
-
-Keep `ANILIST_READ_ONLY=true` for reads only. To enable list management,
-set `ANILIST_USERNAME` to the owner's exact username and `ANILIST_READ_ONLY=false`,
-recreate the service and refresh the plugin's tools. A token is also required.
-If the configured username differs from the signed-in account, edits fail.
-Only grant access to callers trusted to edit this account.
-
-- `add_to_watchlist` adds a new anime or manga to Planning and leaves existing entries alone.
-- `update_list_entry` changes the selected status, episode/chapter progress, manga volume count
-  or score. Scores use a 0–100 scale. Use 80 for 8/10 or 0 to clear.
-- `remove_list_entry` deletes the entry, including its progress and rating. It requires
-  `confirm=true` and matching media and entry IDs from `get_media`.
-
-Run the offline edit tests without credentials from this directory after building:
-
-```bash
-docker run --rm --network none -i --entrypoint /opt/server/bin/python \
-  -e PYTHONPATH=/opt local/anilist-mcp:2-proxy0.15.2 - < test_anilist.py
-```
+Only grant access to trusted callers. The upstream catalog includes bulk edits,
+deletions, favourites, posts and reactions. Use `anilist_lookup` before adding
+a title because `anilist_add_to_list` can also change an existing entry's status.
+Use `PLANNING` for the backlog. Scores use a 0–10 scale. Deletion accepts an
+entry ID or a media ID without a separate confirmation field. Preview bulk edits
+with `dryRun: true`. Undo history is shared in memory and lost on restart.
 
 ### Deploy and verify
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build --no-deps anilist-mcp
-docker compose ps anilist-mcp
-# After startup, check HTTP authentication, discovery and live AniList reads
-docker compose exec -T anilist-mcp /opt/server/bin/python - < check_anilist.py
+docker compose up -d --build --no-deps --wait anilist-mcp
+docker compose exec -T anilist-mcp /opt/proxy/bin/python - < check_anilist.py
 ```
 
-Register `anilist` in LiteLLM using Streamable HTTP, the LAN URL
-`http://192.168.1.113:8996/mcp` (adjust IP and port if changed), and the
-`ANILIST_MCP_AUTH_TOKEN` bearer value. Keep access restricted. Add the new
-server ID to the existing tunnel key's MCP permissions, preserving all other
-grants. Verify `get_list` and `search_media` through that key, then refresh the
-existing HomeLab plugin's tools. The proxy health check does not call AniList.
+The check verifies HTTP authentication, tool discovery, account mode and live
+reads without applying edits. The container health probe checks the proxy only.
+
+Keep the existing LiteLLM registration and tunnel key when upgrading. For a new
+installation register `anilist` using Streamable HTTP at
+`http://192.168.1.113:8996/mcp` (adjust IP and port as needed) with the
+`ANILIST_MCP_AUTH_TOKEN` bearer value. Grant the restricted server to the existing
+tunnel key alongside its other grants. Verify `anilist_whoami` and `anilist_list`
+through the gateway. Refresh tools in the Home Lab MCPs plugin after upgrading.
+The previous Python server's tool names are replaced by the upstream ones.
 
 ## Register in LiteLLM
 
