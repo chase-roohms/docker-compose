@@ -51,11 +51,20 @@ Before starting LegendKeeper, you can verify its credentials independently with 
 
 ## AniList
 
-[gavxm/ani-mcp v0.15.8](https://github.com/gavxm/ani-mcp/tree/af4e721637a6b85ad8c739a70a7787965c3b5d72)
-runs over stdio behind the same authenticated Streamable HTTP proxy as the
-Google services. The Dockerfile checks the source archive's SHA-256 digest,
-builds with the upstream npm lockfile and copies the compiled server, production
-dependencies and Node runtime into the non-root image. No npm downloads occur at startup.
+The [Home Lab fork of ani-mcp](https://github.com/chase-roohms/ani-mcp) publishes
+a Linux amd64 image to GHCR after tests pass on main. Compose pins the image
+by digest. It includes the non-root server, authenticated Streamable HTTP
+proxy and health probe. For upgrades, use the digest of a successful CI run,
+update the image reference and run the commands below.
+
+### Exact scores
+
+Pass `scoreRaw` to `anilist_rate` or `anilist_add_to_list` for an integer from 0
+to 100. Use `scoreRaw: 97` for 97/100, `scoreRaw: 10` for 10/100 and zero to clear.
+The older `score` field accepts 0–10 in tenths or whole numbers 11–100. Both
+`score: 9.7` and `score: 97` send 97/100, while `score: 10` sends 100/100.
+Send just one field, or omit both during a status-only add. Batch edits keep
+the upstream 0–10 scale.
 
 ### Account access
 
@@ -77,7 +86,7 @@ when targeting other services. Existing deployments can keep the same settings.
 Only grant access to trusted callers. The upstream catalog includes bulk edits,
 deletions, favourites, posts and reactions. Use `anilist_lookup` before adding
 a title because `anilist_add_to_list` can also change an existing entry's status.
-Use `PLANNING` for the backlog. Scores use a 0–10 scale. Deletion accepts an
+Use `PLANNING` for the backlog. Deletion accepts an
 entry ID or a media ID without a separate confirmation field. Preview bulk edits
 with `dryRun: true`. Undo history is shared in memory and lost on restart.
 
@@ -85,7 +94,8 @@ with `dryRun: true`. Undo history is shared in memory and lost on restart.
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build --no-deps --wait anilist-mcp
+docker compose pull anilist-mcp
+docker compose up -d --no-deps --wait anilist-mcp
 docker compose exec -T anilist-mcp /opt/proxy/bin/python - < check_anilist.py
 ```
 
@@ -98,7 +108,6 @@ installation register `anilist` using Streamable HTTP at
 `ANILIST_MCP_AUTH_TOKEN` bearer value. Grant the restricted server to the existing
 tunnel key alongside its other grants. Verify `anilist_whoami` and `anilist_list`
 through the gateway. Refresh tools in the Home Lab MCPs plugin after upgrading.
-The previous Python server's tool names are replaced by the upstream ones.
 
 ## Tautulli
 

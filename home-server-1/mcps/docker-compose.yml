@@ -151,10 +151,7 @@ services:
       start_period: 90s
 
   anilist-mcp:
-    build:
-      context: ./proxy
-      target: anilist
-    image: local/gavxm-ani-mcp:0.15.8-proxy0.15.2
+    image: ghcr.io/chase-roohms/ani-mcp@sha256:c5e37db504eb4ef90e0751e213cef3d3fed23fbf9725a317cf9c9d723be0ad41
     restart: unless-stopped
     init: true
     ports:
