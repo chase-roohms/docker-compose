@@ -52,21 +52,46 @@ Before starting LegendKeeper, you can verify its credentials independently with 
 ## AniList
 
 The local Python MCP server runs behind the same authenticated HTTP proxy as
-the Google services. It uses fixed read-only [AniList GraphQL](https://docs.anilist.co/)
-queries. Its five tools read profiles, paginated anime and manga lists, search
+the Google services. It uses fixed [AniList GraphQL](https://docs.anilist.co/)
+operations. Its five read tools read profiles, paginated anime and manga lists, search
 results, title details and recommendations. Use `get_list` to confirm entries
 when profile statistics lag behind list changes.
 
-Merge the four `ANILIST_*` settings from `.env.example` into the existing private
+Merge the five `ANILIST_*` settings from `.env.example` into the existing private
 `.env`. Generate a unique `ANILIST_MCP_AUTH_TOKEN` with `openssl rand -hex 32`.
 Compose checks this required variable even for commands targeting other services.
 Set `ANILIST_USERNAME` to use a public profile by default, or supply a username
 on each profile/list call. No AniList login is needed for public data.
 
-Leave `ANILIST_ACCESS_TOKEN` blank unless private reads are intended. An AniList
-OAuth access token makes its owner the default for all callers and may expose
-private lists to everyone with access to this server. Replace expired tokens
-and recreate the container. Keep this token out of LiteLLM and Git.
+### Optional account access
+
+Leave `ANILIST_ACCESS_TOKEN` empty for public reads. To connect an account,
+use a personal [AniList OAuth client](https://docs.anilist.co/guide/auth/)
+and set its access token in the private mode-600 `.env`. Keep this token out of
+LiteLLM and Git. AniList tokens have broad access and expire after a year.
+Repeat authorization and recreate the container to renew. All callers share
+the token owner's identity, including access to private entries.
+
+Keep `ANILIST_READ_ONLY=true` for reads only. To enable list management,
+set `ANILIST_USERNAME` to the owner's exact username and `ANILIST_READ_ONLY=false`,
+recreate the service and refresh the plugin's tools. A token is also required.
+If the configured username differs from the signed-in account, edits fail.
+Only grant access to callers trusted to edit this account.
+
+- `add_to_watchlist` adds a new anime or manga to Planning and leaves existing entries alone.
+- `update_list_entry` changes the selected status, episode/chapter progress, manga volume count
+  or score. Scores use a 0–100 scale. Use 80 for 8/10 or 0 to clear.
+- `remove_list_entry` deletes the entry, including its progress and rating. It requires
+  `confirm=true` and matching media and entry IDs from `get_media`.
+
+Run the offline edit tests without credentials from this directory after building:
+
+```bash
+docker run --rm --network none -i --entrypoint /opt/server/bin/python \
+  -e PYTHONPATH=/opt local/anilist-mcp:2-proxy0.15.2 - < test_anilist.py
+```
+
+### Deploy and verify
 
 ```bash
 docker compose config --quiet

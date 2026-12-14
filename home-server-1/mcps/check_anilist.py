@@ -32,14 +32,26 @@ async def check():
         ):
             await session.initialize()
             tools = (await session.list_tools()).tools
-            assert all(t.annotations.readOnlyHint for t in tools)
-            assert {t.name for t in tools} == {
+            writable = bool(os.getenv("ANILIST_ACCESS_TOKEN", "").strip()) and (
+                os.getenv("ANILIST_READ_ONLY", "true").lower() == "false"
+            )
+            reads = {
                 "get_profile",
                 "get_list",
                 "search_media",
                 "get_media",
                 "get_recommendations",
             }
+
+            edits = (
+                {"add_to_watchlist", "update_list_entry", "remove_list_entry"}
+                if writable
+                else set()
+            )
+            assert {t.name for t in tools} == reads | edits
+            for tool in tools:
+                assert tool.annotations.readOnlyHint == (tool.name in reads)
+            print("List management enabled:", writable)
 
             async def call(name, **args):
                 result = await session.call_tool(name, args)
